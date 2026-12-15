@@ -1,104 +1,96 @@
 package com.parentalcontrol.app
 
-import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.content.pm.PackageManager
-import android.os.Build
+import android.graphics.Color
 import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.core.app.ActivityCompat
-import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
-import com.google.android.material.button.MaterialButton
+import android.view.ViewGroup
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.ComponentActivity
 
 class MainActivity : ComponentActivity() {
-
-    companion object {
-        private const val CHANNEL_ID = "pc_status"
-        private const val NOTIFICATION_PERMISSION_REQUEST = 1001
-    }
+    private lateinit var root: LinearLayout
+    private lateinit var address: EditText
+    private lateinit var accessCode: EditText
+    private lateinit var status: TextView
+    private lateinit var viewer: WebView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        createNotificationChannel()
-        requestNotificationPermissionIfNeeded()
-
-        val root = LinearLayout(this).apply {
+        title = "Parental Control"
+        root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(32, 48, 32, 32)
+            setPadding(24, 28, 24, 16)
+            setBackgroundColor(Color.WHITE)
         }
-
-        val title = TextView(this).apply {
-            text = "Parental Control"
-            textSize = 28f
+        root.addView(TextView(this).apply {
+            text = "Kompyuter ekranini ko‘rish"
+            textSize = 24f
+            setTextColor(Color.BLACK)
+        })
+        root.addView(TextView(this).apply {
+            text = "Telefon va kompyuter bir xil ishonchli Wi-Fi tarmog‘ida bo‘lsin. Kompyuterda agentni ishga tushirib, SHARE ruxsatini bering."
+            textSize = 14f
+            setTextColor(Color.DKGRAY)
+            setPadding(0, 12, 0, 12)
+        })
+        address = EditText(this).apply {
+            hint = "Kompyuter IP manzili (masalan 192.168.1.20)"
+            singleLine = true
         }
-
-        val status = TextView(this).apply {
-            text = "PC holati: Ulanmagan"
-            textSize = 18f
-            setPadding(0, 32, 0, 32)
+        accessCode = EditText(this).apply {
+            hint = "Kompyuter oynasidagi bir martalik kod"
+            singleLine = true
         }
-
-        val testButton = MaterialButton(this).apply {
-            text = "Sinov xabari"
-            setOnClickListener { showTestNotification() }
+        status = TextView(this).apply {
+            text = "Ulanmagan"
+            setTextColor(Color.DKGRAY)
+            setPadding(0, 10, 0, 10)
         }
-
-        root.addView(title)
+        val connect = Button(this).apply {
+            text = "Ulanish"
+            setOnClickListener { connectToPc() }
+        }
+        val disconnect = Button(this).apply {
+            text = "Uzish"
+            setOnClickListener {
+                viewer.loadUrl("about:blank")
+                status.text = "Ulanish uzildi"
+            }
+        }
+        root.addView(address)
+        root.addView(accessCode)
+        root.addView(connect)
+        root.addView(disconnect)
         root.addView(status)
-        root.addView(testButton)
-
+        viewer = WebView(this).apply {
+            settings.javaScriptEnabled = false
+            webViewClient = WebViewClient()
+        }
+        root.addView(viewer, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
         setContentView(root)
     }
 
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "PC status",
-                NotificationManager.IMPORTANCE_DEFAULT
-            )
-            getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(channel)
+    private fun connectToPc() {
+        val host = address.text.toString().trim()
+        val code = accessCode.text.toString().trim()
+        if (host.isBlank() || code.isBlank() ||
+            host.contains("/") || host.contains(":")) {
+            status.text = "IP manzil yoki kodni tekshiring"
+            return
         }
+        status.text = "Ulanishga harakat qilinmoqda…"
+        viewer.loadUrl("http://$host:8765/viewer?token=$code")
+        status.text = "Agar kompyuterda SHARE tasdiqlangan bo‘lsa, ekran ko‘rinadi."
     }
 
-    private fun requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                NOTIFICATION_PERMISSION_REQUEST
-            )
-        }
-    }
-
-    private fun showTestNotification() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) != PackageManager.PERMISSION_GRANTED
-        ) return
-
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Parental Control")
-            .setContentText("Sinov xabari: ilova ishlayapti.")
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setAutoCancel(true)
-            .build()
-
-        getSystemService(NotificationManager::class.java)
-            .notify(1, notification)
+    override fun onDestroy() {
+        if (::viewer.isInitialized) viewer.destroy()
+        super.onDestroy()
     }
 }
