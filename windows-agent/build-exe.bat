@@ -1,0 +1,1 @@
+@echo off\npy -m pip install -r requirements.txt pyinstaller\npy -m PyInstaller --onefile --console --name pc_agent agent.py\necho.\necho EXE is in dist\\pc_agent.exe\npause\n
