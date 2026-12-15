@@ -1,0 +1,29 @@
+name: Build Windows PC Agent
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "windows-agent/**"
+      - ".github/workflows/windows-agent.yml"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r windows-agent/requirements.txt pyinstaller
+      - name: Build executable
+        working-directory: windows-agent
+        run: pyinstaller --onefile --console --name pc_agent agent.py
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: pc-agent-windows
+          path: windows-agent/dist/pc_agent.exe
